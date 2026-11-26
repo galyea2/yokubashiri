@@ -390,14 +390,14 @@ let save = Object.assign({wealth:0,wins:0,races:0,satori:[],growth:{},course:'wi
 const persist=()=>store.set('save',save);
 /* ====== 共有ランキング（Supabase） ======
    URLとanon keyを入れると有効になる。空のままだとランキングは「準備中」表示。 */
-const RANK = { url:'', key:'' };
+const RANK = { url:'https://rkuamdingivvjgsxjljx.supabase.co', key:'sb_publishable_O0AObgpZZNxR9vDe-8waYA_wsGTthu4' };
 const rankOn = () => !!(RANK.url && RANK.key);
 let pid = store.get('pid', null);
 if(!pid){ pid = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16))); store.set('pid', pid); }
 async function rankApi(path, body){
   const r = await fetch(RANK.url.replace(/\/$/,'') + '/rest/v1/' + path, {
     method: body ? 'POST' : 'GET',
-    headers: { apikey: RANK.key, Authorization: 'Bearer ' + RANK.key, 'Content-Type': 'application/json' },
+    headers: Object.assign({ apikey: RANK.key, 'Content-Type': 'application/json' }, RANK.key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + RANK.key }),
     body: body ? JSON.stringify(body) : undefined });
   if(!r.ok) throw new Error(await r.text());
   const t = await r.text(); return t ? JSON.parse(t) : null;
@@ -1309,7 +1309,7 @@ async function loadRank(){
   if(!rankOn()){ box.innerHTML='<div class="rk-msg">ランキングは準備中です。</div>'; return; }
   box.innerHTML='<div class="rk-msg">読み込み中…</div>';
   try{
-    const [rows, me] = await Promise.all([ rankApi('leaderboard?select=*&order=total.desc&limit=100'), rankApi('rpc/my_rank',{p_player:pid}).catch(()=>null) ]);
+    const [rows, me] = await Promise.all([ rankApi('yb_leaderboard?select=*&order=total.desc&limit=100'), rankApi('rpc/yb_my_rank',{p_player:pid}).catch(()=>null) ]);
     const mine = Array.isArray(me)?me[0]:me;
     if(!rows||!rows.length){ box.innerHTML='<div class="rk-msg">まだ誰も記録していません。<br>最初の勝者になろう。</div>'; return; }
     box.innerHTML = rows.map((r,i)=>`<div class="rk-row ${mine&&mine.rank===i+1&&r.name===save.name?'me':''}">
@@ -1332,8 +1332,8 @@ async function sendWin(){
   if(g<=0){ box.innerHTML='手ぶらの勝利。ランキングの財宝は増えなかった。'; return; }
   box.textContent='ランキングに登録中…';
   try{
-    await rankApi('rpc/submit_win',{p_player:pid,p_name:save.name,p_gain:g});
-    const me=await rankApi('rpc/my_rank',{p_player:pid}); const m=Array.isArray(me)?me[0]:me;
+    await rankApi('rpc/yb_submit_win',{p_player:pid,p_name:save.name,p_gain:g});
+    const me=await rankApi('rpc/yb_my_rank',{p_player:pid}); const m=Array.isArray(me)?me[0]:me;
     box.innerHTML=`${esc(save.name)} の財宝合計 <b>💰${Number(m.total).toLocaleString()}</b><br>ランキング <b>${m.rank}位</b>　<a href="#" onclick="openRank();return false" style="color:#ffe08a">ランキングを見る</a>`;
   }catch(e){ box.textContent='ランキングに登録できませんでした（通信エラー）。'; }
 }
